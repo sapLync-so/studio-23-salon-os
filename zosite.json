@@ -1,0 +1,15 @@
+{
+  "name": "studio-23-salon-os",
+  "local_port": 51127,
+  "entrypoint": "bun run dev",
+  "publish": {
+    "label": "studio-23-salon-os",
+    "type": "http",
+    "entrypoint": "bun run prod",
+    "published_port": 50482,
+    "env": {
+      "NODE_ENV": "production",
+      "ZO_CLIENT_IDENTITY_TOKEN": "none"
+    }
+  }
+}
