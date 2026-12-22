@@ -305,6 +305,8 @@ export interface BookingRequestInput {
   allergies: string;
   consentToReminders: boolean;
   policyAcknowledged: boolean;
+  /** Honeypot — must stay empty */
+  website?: string;
 }
 
 export interface DashboardSummary {

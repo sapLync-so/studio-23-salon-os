@@ -1,7 +1,7 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { demoAvailability, publicBookingData } from "@/lib/studio23-data";
-import type { BookingRequestInput } from "@/lib/studio23-types";
+import { publicBookingData } from "@/lib/studio23-data";
+import type { BookingRequestInput, CalendarSlot, PolicyRecord, SalonRecord, ServiceRecord } from "@/lib/studio23-types";
 import { fetchJson } from "@/lib/studio23-api";
 import {
   ArrowRight,
@@ -372,13 +372,14 @@ const defaultForm: BookingRequestInput = {
   phone: "",
   email: "",
   newOrReturning: "New client",
-  serviceId: publicBookingData.services[0]?.id ?? "",
+  serviceId: "",
   preferredDate: new Date().toISOString().slice(0, 10),
   preferredTime: "10:00",
   serviceNotes: "",
   allergies: "",
   consentToReminders: true,
   policyAcknowledged: false,
+  website: "",
 };
 
 function Field({
@@ -431,6 +432,12 @@ export default function Studio23PublicPage() {
   const [requestId, setRequestId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [bootstrap, setBootstrap] = useState<{
+    salon: SalonRecord;
+    services: ServiceRecord[];
+    availability: CalendarSlot[];
+    policy: PolicyRecord;
+  } | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -438,9 +445,38 @@ export default function Studio23PublicPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    void (async () => {
+      try {
+        const data = await fetchJson<{
+          salon: SalonRecord;
+          services: ServiceRecord[];
+          availability: CalendarSlot[];
+          policy: PolicyRecord;
+        }>("/api/public/booking");
+        setBootstrap({
+          salon: data.salon,
+          services: data.services,
+          availability: data.availability,
+          policy: data.policy,
+        });
+        if (data.services[0]?.id) {
+          setForm((prev) => (prev.serviceId ? prev : { ...prev, serviceId: data.services[0].id }));
+        }
+      } catch {
+        /* API unavailable — keep form disabled until live */
+      }
+    })();
+  }, []);
+
+  const bookingSalon = bootstrap?.salon ?? publicBookingData.salon;
+  const bookingServices = bootstrap?.services ?? [];
+  const availabilitySlots = bootstrap?.availability ?? [];
+  const bookingPolicy = bootstrap?.policy ?? publicBookingData.policy;
+
   const service = useMemo(
-    () => publicBookingData.services.find((item) => item.id === form.serviceId),
-    [form.serviceId]
+    () => bookingServices.find((item) => item.id === form.serviceId),
+    [bookingServices, form.serviceId]
   );
   const heroImages = publicBookingData.gallery.slice(0, 3);
 
@@ -1087,7 +1123,7 @@ export default function Studio23PublicPage() {
           </div>
 
           <div className="mt-16 grid gap-10 md:grid-cols-3">
-            {publicBookingData.services.map((svc, i) => (
+            {bookingServices.map((svc, i) => (
               <RevealBlock key={svc.id} delay={i * 0.12}>
                 <TempleCard
                   service={svc}
@@ -1134,7 +1170,7 @@ export default function Studio23PublicPage() {
             <div>
               <RevealBlock delay={0.1}>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {demoAvailability.map((slot) => {
+                  {availabilitySlots.map((slot) => {
                     const isAvailable = slot.available;
                     const isBreak = !isAvailable && (slot.reason?.toLowerCase().includes("break") ?? false);
                     const time = new Date(slot.start).toLocaleTimeString([], {
@@ -1242,22 +1278,22 @@ export default function Studio23PublicPage() {
               {
                 n: "i.",
                 title: "Cancellations",
-                body: publicBookingData.policy.cancellationPolicy,
+                body: bookingPolicy.cancellationPolicy,
               },
               {
                 n: "ii.",
                 title: "Reschedules",
-                body: publicBookingData.policy.reschedulePolicy,
+                body: bookingPolicy.reschedulePolicy,
               },
               {
                 n: "iii.",
                 title: "Late arrivals",
-                body: publicBookingData.policy.lateArrivalPolicy,
+                body: bookingPolicy.lateArrivalPolicy,
               },
               {
                 n: "iv.",
                 title: "Prep notes",
-                body: publicBookingData.policy.prepPolicy,
+                body: bookingPolicy.prepPolicy,
               },
             ].map((p, i) => (
               <RevealBlock key={p.title} delay={i * 0.1} className="bg-[var(--pol-bg)]" >
@@ -1350,8 +1386,8 @@ export default function Studio23PublicPage() {
               <div className="space-y-5 border-t pt-8" style={{ borderColor: "rgba(243,236,225,0.12)" }}>
                 {[
                   { Icon: PhoneCall, label: "Phone", value: "Add Studio 23 phone number" },
-                  { Icon: Mail, label: "Email", value: publicBookingData.salon.email },
-                  { Icon: MapPin, label: "Studio", value: publicBookingData.salon.address },
+                  { Icon: Mail, label: "Email", value: bookingSalon.email },
+                  { Icon: MapPin, label: "Studio", value: bookingSalon.address },
                   { Icon: Instagram, label: "Instagram", value: "@studio23cranbury" },
                 ].map(({ Icon, label, value }) => (
                   <div key={label} className="flex items-center gap-4">
@@ -1414,6 +1450,16 @@ export default function Studio23PublicPage() {
                 </div>
               ) : (
                 <form onSubmit={submitRequest} className="space-y-5">
+                  <input
+                    type="text"
+                    name="website"
+                    value={form.website ?? ""}
+                    onChange={(e) => setForm((prev) => ({ ...prev, website: e.target.value }))}
+                    className="pointer-events-none absolute -left-[9999px] h-0 w-0 opacity-0"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden
+                  />
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="First name">
                       <input
@@ -1469,7 +1515,7 @@ export default function Studio23PublicPage() {
                         value={form.serviceId}
                         onChange={(e) => setForm((f) => ({ ...f, serviceId: e.target.value }))}
                       >
-                        {publicBookingData.services.map((svc) => (
+                        {bookingServices.map((svc) => (
                           <option key={svc.id} value={svc.id}>
                             {svc.name}
                           </option>
@@ -1584,8 +1630,8 @@ export default function Studio23PublicPage() {
           <div className="grid gap-8 md:grid-cols-3">
             {[
               { Icon: Phone, title: "Call", line: "Add Studio 23 phone number", sub: "Tue–Sat · 10am–6pm" },
-              { Icon: Mail, title: "Email", line: publicBookingData.salon.email, sub: "Reply within a day" },
-              { Icon: MapPin, title: "Visit", line: publicBookingData.salon.address, sub: "By appointment only" },
+              { Icon: Mail, title: "Email", line: bookingSalon.email, sub: "Reply within a day" },
+              { Icon: MapPin, title: "Visit", line: bookingSalon.address, sub: "By appointment only" },
             ].map(({ Icon, title, line, sub }, i) => (
               <RevealBlock key={title} delay={i * 0.1}>
                 <div
