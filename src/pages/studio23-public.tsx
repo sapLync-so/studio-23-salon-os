@@ -1,6 +1,12 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { demoAvailability, publicBookingData } from "@/lib/studio23-data";
+import {
+  FRESHA_REVIEWS_SUMMARY,
+  PUBLIC_SERVICE_CATEGORIES,
+  formatPublicServicePrice,
+  verifiedFreshaReviews,
+} from "@/lib/studio23-public-catalog";
 import type { BookingRequestInput } from "@/lib/studio23-types";
 import { fetchJson } from "@/lib/studio23-api";
 import {
@@ -98,8 +104,9 @@ function AnimatedWords({
           style={{ marginRight: "0.28em" }}
         >
           <span
-            className={`inline-block translate-y-[110%] opacity-0 will-change-transform ${wordClassName}`}
+            className={`inline-block opacity-0 will-change-transform ${wordClassName}`}
             style={{
+              transform: "translateY(110%)",
               animation: `wordRise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) ${delay + i * stagger}s forwards`,
             }}
           >
@@ -128,8 +135,9 @@ function AnimatedLines({
       {lines.map((line, i) => (
         <span key={i} className="block overflow-hidden">
           <span
-            className={`block translate-y-full opacity-0 will-change-transform ${lineClassName}`}
+            className={`block opacity-0 will-change-transform ${lineClassName}`}
             style={{
+              transform: "translateY(100%)",
               animation: `lineRise 1s cubic-bezier(0.2, 0.7, 0.2, 1) ${delay + i * 0.12}s forwards`,
             }}
           >
@@ -319,7 +327,7 @@ function TempleCard({
                 className="mt-1 font-display text-3xl leading-none"
                 style={{ color: THEME.ink, fontFamily: "'Fraunces', Georgia, serif" }}
               >
-                ${service.price}
+                {formatPublicServicePrice(service.price)}
               </p>
             </div>
             <div className="text-right">
@@ -431,6 +439,27 @@ export default function Studio23PublicPage() {
   const [requestId, setRequestId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [serviceCategory, setServiceCategory] = useState<string>("All");
+
+  const salon = publicBookingData.salon;
+  const salonPhoneDisplay = salon.phone;
+  const salonInstagramHandle = "@dandraa4";
+
+  const filteredServices = useMemo(() => {
+    if (serviceCategory === "All") return publicBookingData.services;
+    return publicBookingData.services.filter((item) => item.category === serviceCategory);
+  }, [serviceCategory]);
+
+  const servicesByCategory = useMemo(() => {
+    const map = new Map<string, (typeof publicBookingData.services)[number][]>();
+    for (const category of PUBLIC_SERVICE_CATEGORIES) {
+      map.set(
+        category,
+        publicBookingData.services.filter((item) => item.category === category)
+      );
+    }
+    return map;
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -481,13 +510,13 @@ export default function Studio23PublicPage() {
         @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..900,0..100&family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
         @keyframes wordRise {
-          0% { transform: translateY(110%); opacity: 0; }
+          0% { transform: translateY(110%); translate: none; opacity: 0; }
           60% { opacity: 1; }
-          100% { transform: translateY(0); opacity: 1; }
+          100% { transform: translateY(0); translate: none; opacity: 1; }
         }
         @keyframes lineRise {
-          0% { transform: translateY(100%); opacity: 0; }
-          100% { transform: translateY(0); opacity: 1; }
+          0% { transform: translateY(100%); translate: none; opacity: 0; }
+          100% { transform: translateY(0); translate: none; opacity: 1; }
         }
         @keyframes templeFloat {
           0%, 100% { transform: translateY(0); }
@@ -1086,15 +1115,130 @@ export default function Studio23PublicPage() {
             </RevealBlock>
           </div>
 
-          <div className="mt-16 grid gap-10 md:grid-cols-3">
-            {publicBookingData.services.map((svc, i) => (
-              <RevealBlock key={svc.id} delay={i * 0.12}>
+          <RevealBlock delay={0.25} className="mt-10">
+            <div className="flex flex-wrap gap-2">
+              {["All", ...PUBLIC_SERVICE_CATEGORIES].map((category) => {
+                const active = serviceCategory === category;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    onClick={() => setServiceCategory(category)}
+                    className="rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] transition-colors duration-300"
+                    style={{
+                      background: active ? THEME.ink : "rgba(255,255,255,0.45)",
+                      color: active ? THEME.surface : THEME.inkSoft,
+                      border: `1px solid ${active ? THEME.ink : THEME.border}`,
+                    }}
+                  >
+                    {category}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-4 text-sm" style={{ color: THEME.muted }}>
+              {filteredServices.length} bookable option
+              {filteredServices.length === 1 ? "" : "s"}
+              {serviceCategory === "All" ? " across 10 categories" : ` in ${serviceCategory}`}.
+              Regular list prices shown (starting rates).
+            </p>
+          </RevealBlock>
+
+          <div className="mt-12 grid gap-10 md:grid-cols-2 xl:grid-cols-3">
+            {filteredServices.map((svc, i) => (
+              <RevealBlock key={svc.id} delay={Math.min(i * 0.06, 0.6)}>
                 <TempleCard
                   service={svc}
                   index={i}
                   selected={form.serviceId === svc.id}
                   onSelect={() => setForm((f) => ({ ...f, serviceId: svc.id }))}
                 />
+              </RevealBlock>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================== VERIFIED REVIEWS ============================== */}
+      <section
+        id="reviews"
+        className="relative py-24 md:py-32"
+        style={{ background: THEME.surface }}
+      >
+        <div className="mx-auto max-w-[1320px] px-5 md:px-10">
+          <RevealBlock>
+            <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+              <div>
+                <p
+                  className="text-[10px] font-semibold uppercase tracking-[0.4em]"
+                  style={{ color: THEME.brass }}
+                >
+                  Client voices · 02b
+                </p>
+                <h2
+                  className="mt-6 max-w-xl font-display text-5xl leading-[0.95] md:text-6xl"
+                  style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
+                >
+                  Trusted on
+                  <span style={{ color: THEME.brass, fontStyle: "italic" }}> Fresha.</span>
+                </h2>
+              </div>
+              <div
+                className="flex flex-col gap-3 border px-6 py-5 sm:flex-row sm:items-center"
+                style={{ borderColor: THEME.border, background: THEME.bg }}
+              >
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5" style={{ color: THEME.brass }} />
+                  <p className="text-sm font-medium" style={{ color: THEME.ink }}>
+                    {FRESHA_REVIEWS_SUMMARY.averageRating.toFixed(1)} ★ verified rating
+                  </p>
+                </div>
+                <p className="text-sm" style={{ color: THEME.muted }}>
+                  Across {FRESHA_REVIEWS_SUMMARY.totalVerifiedReviews} verified Fresha reviews
+                </p>
+              </div>
+            </div>
+          </RevealBlock>
+
+          <div className="mt-14 grid gap-6 md:grid-cols-2">
+            {verifiedFreshaReviews.map((review, i) => (
+              <RevealBlock key={review.id} delay={i * 0.08}>
+                <article
+                  className="flex h-full flex-col border p-7"
+                  style={{ borderColor: THEME.border, background: THEME.bg }}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p
+                        className="font-display text-2xl"
+                        style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
+                      >
+                        {review.author}
+                      </p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.28em]" style={{ color: THEME.mutedSoft }}>
+                        {review.dateLabel} · {review.serviceName}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-0.5" aria-label={`${review.rating} out of 5 stars`}>
+                      {Array.from({ length: review.rating }).map((_, star) => (
+                        <Star
+                          key={star}
+                          className="h-4 w-4 fill-current"
+                          style={{ color: THEME.brass }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <p
+                    className="mt-5 flex-1 text-base leading-[1.75] italic"
+                    style={{ color: THEME.inkSoft, fontFamily: "'Fraunces', Georgia, serif" }}
+                  >
+                    “{review.quote}”
+                  </p>
+                  <p className="mt-6 text-[10px] uppercase tracking-[0.32em]" style={{ color: THEME.brass }}>
+                    Verified Fresha client review
+                  </p>
+                </article>
               </RevealBlock>
             ))}
           </div>
@@ -1126,8 +1270,9 @@ export default function Studio23PublicPage() {
                   <span style={{ color: THEME.brass, fontStyle: "italic" }}>open time.</span>
                 </h2>
                 <p className="mt-6 max-w-md text-base leading-[1.7]" style={{ color: THEME.muted }}>
-                  Available slots for the next few days. Submit your preferred date
-                  and time below. D'Andra reviews and confirms each request.
+                  Studio hours are Wednesday through Friday, 9:00 AM–2:00 PM Eastern.
+                  Submit your preferred date and time below — D'Andra reviews and confirms
+                  each request personally.
                 </p>
               </RevealBlock>
             </div>
@@ -1349,10 +1494,10 @@ export default function Studio23PublicPage() {
             <RevealBlock delay={0.2}>
               <div className="space-y-5 border-t pt-8" style={{ borderColor: "rgba(243,236,225,0.12)" }}>
                 {[
-                  { Icon: PhoneCall, label: "Phone", value: "Add Studio 23 phone number" },
-                  { Icon: Mail, label: "Email", value: publicBookingData.salon.email },
-                  { Icon: MapPin, label: "Studio", value: publicBookingData.salon.address },
-                  { Icon: Instagram, label: "Instagram", value: "@studio23cranbury" },
+                  { Icon: PhoneCall, label: "Phone", value: salonPhoneDisplay },
+                  { Icon: Mail, label: "Email", value: salon.email },
+                  { Icon: MapPin, label: "Studio", value: salon.address },
+                  { Icon: Instagram, label: "Instagram", value: salonInstagramHandle },
                 ].map(({ Icon, label, value }) => (
                   <div key={label} className="flex items-center gap-4">
                     <div
@@ -1469,10 +1614,14 @@ export default function Studio23PublicPage() {
                         value={form.serviceId}
                         onChange={(e) => setForm((f) => ({ ...f, serviceId: e.target.value }))}
                       >
-                        {publicBookingData.services.map((svc) => (
-                          <option key={svc.id} value={svc.id}>
-                            {svc.name}
-                          </option>
+                        {Array.from(servicesByCategory.entries()).map(([category, items]) => (
+                          <optgroup key={category} label={category}>
+                            {items.map((svc) => (
+                              <option key={svc.id} value={svc.id}>
+                                {svc.name} · {formatPublicServicePrice(svc.price)}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
                       </select>
                     </Field>
@@ -1487,7 +1636,8 @@ export default function Studio23PublicPage() {
                         Selected
                       </p>
                       <p className="text-sm" style={{ color: THEME.surface }}>
-                        {service.name} · {service.durationMinutes} min · ${service.price}
+                        {service.name} · {service.durationMinutes} min ·{" "}
+                        {formatPublicServicePrice(service.price)}
                       </p>
                     </div>
                   ) : null}
@@ -1583,7 +1733,12 @@ export default function Studio23PublicPage() {
         <div className="mx-auto max-w-[1320px] px-5 md:px-10">
           <div className="grid gap-8 md:grid-cols-3">
             {[
-              { Icon: Phone, title: "Call", line: "Add Studio 23 phone number", sub: "Tue–Sat · 10am–6pm" },
+              {
+                Icon: Phone,
+                title: "Call",
+                line: salonPhoneDisplay,
+                sub: "Wed–Fri · 9:00 AM–2:00 PM ET",
+              },
               { Icon: Mail, title: "Email", line: publicBookingData.salon.email, sub: "Reply within a day" },
               { Icon: MapPin, title: "Visit", line: publicBookingData.salon.address, sub: "By appointment only" },
             ].map(({ Icon, title, line, sub }, i) => (
