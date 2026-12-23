@@ -19,6 +19,7 @@ import type {
   StylistRecord,
   TrafficEventRecord,
 } from "./studio23-types";
+import { publicCatalogServices } from "./studio23-public-catalog";
 
 const now = new Date();
 const iso = (minutesOffset = 0) => new Date(now.getTime() + minutesOffset * 60_000).toISOString();
@@ -28,13 +29,14 @@ export const DEMO_SALON_SLUG = "studio-23";
 
 export const demoSalon: SalonRecord = {
   id: DEMO_SALON_ID,
-  name: "Studio 23",
+  name: "Studio 23 Luxe",
   slug: DEMO_SALON_SLUG,
   email: "hello@studio23salon.com",
-  phone: "Add Studio 23 phone number",
-  address: "3 Old Trenton Rd, Cranbury, NJ 08512",
+  phone: "+1 (609) 256-1427",
+  address:
+    "3 Old Trenton Road, Suite 4, Cranbury, NJ 08512 (My Salon Suite — Hamilton Market Place, next to Kohl's)",
   logoUrl: "/images/pegasus.png",
-  instagramUrl: "#",
+  instagramUrl: "https://www.instagram.com/dandraa4",
   websiteUrl: "#",
   bookingPageSlug: DEMO_SALON_SLUG,
   brandColors: {
@@ -54,16 +56,16 @@ export const demoSalon: SalonRecord = {
     bookingMode: "request",
     schedulingLogic: "business-hours-minus-busy",
     businessHours: [
-      { day: "Monday", start: "09:00", end: "17:00" },
-      { day: "Tuesday", start: "09:00", end: "17:00" },
-      { day: "Wednesday", start: "10:00", end: "18:00" },
-      { day: "Thursday", start: "10:00", end: "19:00" },
-      { day: "Friday", start: "09:00", end: "17:00" },
-      { day: "Saturday", start: "09:00", end: "15:00" },
-      { day: "Sunday", start: "09:00", end: "15:00", closed: true },
+      { day: "Monday", closed: true, start: "09:00", end: "14:00" },
+      { day: "Tuesday", closed: true, start: "09:00", end: "14:00" },
+      { day: "Wednesday", start: "09:00", end: "14:00" },
+      { day: "Thursday", start: "09:00", end: "14:00" },
+      { day: "Friday", start: "09:00", end: "14:00" },
+      { day: "Saturday", closed: true, start: "09:00", end: "14:00" },
+      { day: "Sunday", closed: true, start: "09:00", end: "14:00" },
     ],
-    closedDays: ["Sunday"],
-    breakBlocks: [{ day: "Wednesday", start: "13:00", end: "14:00" }],
+    closedDays: ["Monday", "Tuesday", "Saturday", "Sunday"],
+    breakBlocks: [],
     sameDayBookingAllowed: false,
     minimumNoticeHours: 24,
     maximumBookingWindowDays: 45,
@@ -496,7 +498,7 @@ export const demoDashboardSummary: DashboardSummary = {
 
 export const publicBookingData: PublicBookingData = {
   salon: demoSalon,
-  services: demoServices,
+  services: publicCatalogServices,
   availability: demoAvailability,
   policy: demoPolicies,
   gallery: [
