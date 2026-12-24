@@ -196,6 +196,10 @@ export class MemoryStore {
         ...this.salon.brandColors,
         ...(partial.brandColors ?? {}),
       },
+      publicProfile: {
+        ...this.salon.publicProfile,
+        ...(partial.publicProfile ?? {}),
+      },
       updatedAt: new Date().toISOString(),
     };
     return this.salon;

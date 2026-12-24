@@ -22,6 +22,7 @@ type SalonRow = {
   booking_page_slug: string;
   brand_colors: SalonRecord["brandColors"];
   schedule_settings: SalonRecord["scheduleSettings"];
+  public_profile?: SalonRecord["publicProfile"];
   booking_mode: SalonRecord["bookingMode"];
   google_calendar_id: string | null;
   google_account_connected: boolean;
@@ -48,6 +49,7 @@ export function mapSalon(row: SalonRow): SalonRecord {
     gmailConnected: row.gmail_connected,
     bookingMode: row.booking_mode,
     scheduleSettings: row.schedule_settings,
+    publicProfile: row.public_profile ?? {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

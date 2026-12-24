@@ -353,6 +353,7 @@ export class SupabaseStore {
       ...partial,
       scheduleSettings: { ...current.scheduleSettings, ...(partial.scheduleSettings ?? {}) },
       brandColors: { ...current.brandColors, ...(partial.brandColors ?? {}) },
+      publicProfile: { ...current.publicProfile, ...(partial.publicProfile ?? {}) },
       updatedAt: new Date().toISOString(),
     };
     const { data, error } = await getSupabaseAdmin()
@@ -367,6 +368,7 @@ export class SupabaseStore {
         booking_mode: updated.bookingMode,
         brand_colors: updated.brandColors,
         schedule_settings: updated.scheduleSettings,
+        public_profile: updated.publicProfile,
         updated_at: updated.updatedAt,
       })
       .eq("id", salonId)

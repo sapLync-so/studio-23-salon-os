@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { publicBookingData } from "@/lib/studio23-data";
 import type { BookingRequestInput, CalendarSlot, PolicyRecord, SalonRecord, ServiceRecord } from "@/lib/studio23-types";
 import { fetchJson } from "@/lib/studio23-api";
+import { mapsDirectionsUrl, mergePublicProfile, openTodayLabel } from "@/lib/public-profile";
 import {
   ArrowRight,
   CalendarDays,
@@ -29,6 +30,14 @@ import {
 /* ------------------------------------------------------------------ */
 /*  Atelier theme — Maison Studio 23                                  */
 /* ------------------------------------------------------------------ */
+
+const NAV_ITEMS = [
+  { label: "About", href: "#about" },
+  { label: "Services", href: "#services" },
+  { label: "Availability", href: "#availability" },
+  { label: "Policies", href: "#policies" },
+  { label: "Contact", href: "#contact" },
+] as const;
 
 const THEME = {
   bg: "#f3ece1",
@@ -172,10 +181,10 @@ function RevealBlock({
 /*  Floating ornament — gold dust                                     */
 /* ------------------------------------------------------------------ */
 
-function GoldFlakes() {
+function GoldFlakes({ count = 22 }: { count?: number }) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {Array.from({ length: 22 }).map((_, i) => (
+      {Array.from({ length: count }).map((_, i) => (
         <span
           key={i}
           className="absolute block rounded-full"
@@ -474,11 +483,42 @@ export default function Studio23PublicPage() {
   const availabilitySlots = bootstrap?.availability ?? [];
   const bookingPolicy = bootstrap?.policy ?? publicBookingData.policy;
 
+  const profile = useMemo(() => mergePublicProfile(bookingSalon), [bookingSalon]);
+  const openLabel = useMemo(
+    () => openTodayLabel(bookingSalon.scheduleSettings),
+    [bookingSalon.scheduleSettings],
+  );
+  const directionsUrl = useMemo(
+    () => mapsDirectionsUrl(bookingSalon.address),
+    [bookingSalon.address],
+  );
+
+  const [headlineLead, headlineTail] = useMemo(() => {
+    const comma = profile.headline.indexOf(",");
+    if (comma === -1) return [profile.headline, ""];
+    return [
+      profile.headline.slice(0, comma + 1).trim(),
+      profile.headline.slice(comma + 1).trim(),
+    ];
+  }, [profile.headline]);
+
+  const marqueeTerms = useMemo(() => {
+    if (profile.marqueeTerms && profile.marqueeTerms.length > 0) return profile.marqueeTerms;
+    const fromCategories = [...new Set(bookingServices.map((s) => s.category).filter(Boolean))];
+    return fromCategories.length > 0 ? fromCategories : ["Blowout", "Color", "Trim", "Consultation"];
+  }, [profile.marqueeTerms, bookingServices]);
+
   const service = useMemo(
     () => bookingServices.find((item) => item.id === form.serviceId),
     [bookingServices, form.serviceId]
   );
-  const heroImages = publicBookingData.gallery.slice(0, 3);
+  const heroImages = useMemo(() => {
+    const gallery = publicBookingData.gallery.slice(0, 3);
+    if (profile.heroImageUrl) {
+      return [{ ...gallery[0], src: profile.heroImageUrl }, ...gallery.slice(1)];
+    }
+    return gallery;
+  }, [profile.heroImageUrl]);
 
   const submitRequest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -494,7 +534,7 @@ export default function Studio23PublicPage() {
       );
       setRequestId(result.requestId);
       setMessage(
-        "Your Studio 23 appointment request has been received. D'Andra will review your request and follow up with confirmation."
+        `Your appointment request has been received. ${profile.stylistName} will review your request and follow up with confirmation.`,
       );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to submit request.");
@@ -636,25 +676,19 @@ export default function Studio23PublicPage() {
             </div>
             <div className="flex flex-col leading-none">
               <span
-                className="text-[10px] font-medium uppercase tracking-[0.36em]"
-                style={{ color: THEME.muted }}
-              >
-                Maison
-              </span>
-              <span
-                className="font-display text-lg"
+                className="max-w-[12rem] truncate font-display text-lg"
                 style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
               >
-                Studio 23
+                {bookingSalon.name}
               </span>
             </div>
           </a>
 
           <nav className="hidden flex-1 items-center justify-end gap-6 md:flex">
-            {["Atelier", "Services", "Availability", "Policies", "Contact"].map((label) => (
+            {NAV_ITEMS.map(({ label, href }) => (
               <a
-                key={label}
-                href={`#${label.toLowerCase()}`}
+                key={href}
+                href={href}
                 className="nav-link text-sm font-medium"
                 style={{ color: THEME.inkSoft }}
               >
@@ -693,10 +727,10 @@ export default function Studio23PublicPage() {
             style={{ background: THEME.bg, borderColor: THEME.border }}
           >
             <div className="space-y-1 px-5 py-4">
-              {["Atelier", "Services", "Availability", "Policies", "Contact"].map((label) => (
+              {NAV_ITEMS.map(({ label, href }) => (
                 <a
-                  key={label}
-                  href={`#${label.toLowerCase()}`}
+                  key={href}
+                  href={href}
                   onClick={() => setMenuOpen(false)}
                   className="block rounded px-3 py-3 text-sm font-medium"
                   style={{ color: THEME.inkSoft }}
@@ -724,13 +758,12 @@ export default function Studio23PublicPage() {
         className="relative isolate overflow-hidden pt-32 md:pt-40"
         style={{ background: THEME.bg }}
       >
-        <GoldFlakes />
+        <GoldFlakes count={12} />
 
-        {/* Decorative brass rays */}
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
           <svg
             viewBox="0 0 1400 900"
-            className="absolute -right-40 -top-40 h-[900px] w-[900px] opacity-[0.08]"
+            className="absolute -right-24 top-0 h-[720px] w-[720px] opacity-[0.07] md:-right-40 md:-top-20 md:h-[900px] md:w-[900px]"
           >
             <defs>
               <radialGradient id="ray" cx="50%" cy="50%" r="50%">
@@ -742,9 +775,8 @@ export default function Studio23PublicPage() {
           </svg>
         </div>
 
-        <div className="relative mx-auto grid max-w-[1320px] grid-cols-1 gap-12 px-5 pb-24 md:grid-cols-[1.05fr_0.95fr] md:px-10 md:pb-32">
-          {/* LEFT — text column */}
-          <div className="space-y-10">
+        <div className="relative mx-auto grid max-w-[1320px] grid-cols-1 items-stretch gap-10 px-5 pb-24 md:grid-cols-2 md:gap-12 md:px-10 md:pb-28">
+          <div className="order-2 flex flex-col justify-center space-y-8 md:order-1 md:space-y-9">
             <RevealBlock delay={0.1}>
               <div className="inline-flex items-center gap-3">
                 <span className="relative flex h-2 w-2">
@@ -761,62 +793,86 @@ export default function Studio23PublicPage() {
                   />
                 </span>
                 <span
-                  className="text-[10px] font-semibold uppercase tracking-[0.4em]"
+                  className="text-[10px] font-semibold uppercase tracking-[0.32em]"
                   style={{ color: THEME.muted }}
                 >
-                  Studio 23 · Cranbury, NJ · Est. by D'Andra
+                  {profile.stylistTitle} · {profile.stylistName}
                 </span>
               </div>
             </RevealBlock>
 
             <h1
-              className="font-display text-[clamp(3rem,8vw,6.4rem)] leading-[0.92] tracking-[-0.04em]"
+              className="font-display text-[clamp(2.6rem,7vw,5.2rem)] leading-[0.95] tracking-[-0.04em]"
               style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
             >
-              <AnimatedWords
-                text="Luxury hair care,"
-                delay={0.2}
-                wordClassName="font-display"
-                stagger={0.06}
-              />
-              <br />
-              <span style={{ color: THEME.brass, fontStyle: "italic", fontWeight: 300 }}>
-                <AnimatedWords text="styled with" delay={0.55} stagger={0.07} />
-              </span>
-              <br />
-              <AnimatedWords text="intention." delay={0.85} stagger={0.07} />
+              <AnimatedWords text={headlineLead} delay={0.2} wordClassName="font-display" stagger={0.06} />
+              {headlineTail ? (
+                <>
+                  <br />
+                  <span style={{ color: THEME.brass, fontStyle: "italic", fontWeight: 300 }}>
+                    <AnimatedWords text={headlineTail} delay={0.55} stagger={0.07} />
+                  </span>
+                </>
+              ) : null}
             </h1>
 
-            <RevealBlock delay={1.2}>
-              <p
-                className="max-w-xl text-lg leading-[1.7]"
-                style={{ color: THEME.muted }}
-              >
-                A private salon experience led by D'Andra. Submit your preferred
-                service, date, and time. Every appointment is built around your hair
-                goals, lifestyle, and the way you want to feel when you walk out.
+            <RevealBlock delay={0.95}>
+              <p className="max-w-xl text-lg leading-[1.7]" style={{ color: THEME.muted }}>
+                {profile.tagline}
               </p>
             </RevealBlock>
 
-            <RevealBlock delay={1.4}>
+            <RevealBlock delay={1.1}>
+              <div
+                className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+                style={{ borderColor: THEME.border, background: THEME.surface }}
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                    style={{ background: THEME.ink, color: THEME.brassBright }}
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium" style={{ color: THEME.ink }}>
+                      {bookingSalon.address}
+                    </p>
+                    {profile.locationNote ? (
+                      <p className="mt-1 text-xs" style={{ color: THEME.mutedSoft }}>
+                        {profile.locationNote}
+                      </p>
+                    ) : null}
+                    <p className="mt-2 text-xs font-medium" style={{ color: THEME.brass }}>
+                      {openLabel}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex shrink-0 items-center gap-2 text-sm font-medium"
+                  style={{ color: THEME.inkSoft }}
+                >
+                  Directions
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+              </div>
+            </RevealBlock>
+
+            <RevealBlock delay={1.25}>
               <div className="flex flex-wrap items-center gap-3">
                 <a
-                  href="#services"
+                  href="#book"
                   className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full px-6 py-3.5 text-sm font-medium"
                   style={{ background: THEME.ink, color: THEME.surface }}
                 >
-                  <span className="relative z-10">Begin the ritual</span>
+                  <span className="relative z-10">Book an appointment</span>
                   <ArrowRight className="relative z-10 h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
-                  <span
-                    className="absolute inset-0"
-                    style={{
-                      background: `linear-gradient(110deg, transparent 30%, ${THEME.brass} 50%, transparent 70%)`,
-                      transform: "translateX(-120%) skewX(-12deg)",
-                    }}
-                  />
                 </a>
                 <a
-                  href="#atelier"
+                  href="#services"
                   className="inline-flex items-center gap-2 rounded-full px-5 py-3.5 text-sm font-medium"
                   style={{
                     color: THEME.ink,
@@ -824,21 +880,21 @@ export default function Studio23PublicPage() {
                     background: "rgba(255,255,255,0.4)",
                   }}
                 >
-                  The Atelier
+                  View services
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
               </div>
             </RevealBlock>
 
-            <RevealBlock delay={1.6}>
+            <RevealBlock delay={1.4}>
               <div
                 className="grid gap-px overflow-hidden border sm:grid-cols-3"
                 style={{ background: THEME.border, borderColor: THEME.border }}
               >
                 {[
                   ["Personalized", "Every visit built around your hair, lifestyle, and care."],
-                  ["By appointment", "Submit your time. D'Andra confirms personally."],
-                  ["Quiet hours", "A calm, private studio with no double-booking."],
+                  ["By appointment", `Submit your time. ${profile.stylistName} confirms personally.`],
+                  ["Private suite", "A calm studio with focused, one-on-one attention."],
                 ].map(([t, d], i) => (
                   <div
                     key={t}
@@ -869,106 +925,51 @@ export default function Studio23PublicPage() {
             </RevealBlock>
           </div>
 
-          {/* RIGHT — gallery column */}
-          <div className="relative">
-            <RevealBlock delay={0.4} className="relative h-full">
-              <div className="relative grid h-full grid-rows-[1.4fr_0.9fr] gap-3">
-                {/* Large image */}
+          <div className="order-1 md:order-2">
+            <RevealBlock delay={0.35} className="relative h-full min-h-[360px] md:min-h-[520px]">
+              <div className="relative grid h-full min-h-[360px] grid-rows-[1.35fr_0.85fr] gap-3 md:min-h-[520px]">
                 <div
-                  className="group relative overflow-hidden border"
+                  className="group relative min-h-[220px] overflow-hidden border md:min-h-[280px]"
                   style={{ borderColor: THEME.border, boxShadow: THEME.shadow }}
                 >
-                  <div className="absolute inset-0 z-10" style={{
-                    background: "linear-gradient(180deg, transparent 50%, rgba(29,22,17,0.35) 100%)",
-                  }} />
+                  <div
+                    className="absolute inset-0 z-10"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, transparent 50%, rgba(29,22,17,0.35) 100%)",
+                    }}
+                  />
                   <img
                     src={heroImages[0]?.src}
-                    alt={heroImages[0]?.alt ?? "Studio 23 inspiration"}
-                    className="h-full w-full object-cover transition-transform duration-[2s] ease-out group-hover:scale-105"
+                    alt={heroImages[0]?.alt ?? bookingSalon.name}
+                    className="h-full min-h-[220px] w-full object-cover object-center transition-transform duration-[2s] ease-out group-hover:scale-105 md:min-h-[280px]"
                   />
-                  <div className="absolute bottom-4 left-4 z-20 right-4 flex items-end justify-between">
+                  <div className="absolute bottom-4 left-4 right-4 z-20 flex items-end justify-between">
                     <p
                       className="font-display text-2xl leading-tight text-white"
                       style={{ fontFamily: "'Fraunces', Georgia, serif" }}
                     >
-                      {heroImages[0]?.title}
+                      {heroImages[0]?.title ?? bookingSalon.name}
                     </p>
-                    <span
-                      className="rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.3em]"
-                      style={{ background: "rgba(243,236,225,0.95)", color: THEME.ink }}
-                    >
-                      F.01
-                    </span>
                   </div>
                 </div>
-
-                {/* Small image row */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid min-h-[120px] grid-cols-2 gap-3">
                   {heroImages.slice(1, 3).map((image, i) => (
                     <div
                       key={image?.src ?? i}
-                      className="group relative overflow-hidden border"
+                      className="group relative min-h-[120px] overflow-hidden border"
                       style={{ borderColor: THEME.border, boxShadow: THEME.shadowSoft }}
                     >
                       <img
                         src={image?.src}
                         alt={image?.alt ?? "Salon detail"}
-                        className="h-full w-full object-cover transition-transform duration-[1.6s] ease-out group-hover:scale-110"
+                        className="h-full min-h-[120px] w-full object-cover object-center transition-transform duration-[1.6s] ease-out group-hover:scale-110"
                       />
-                      <div
-                        className="absolute inset-0 z-10"
-                        style={{
-                          background: "linear-gradient(180deg, transparent 60%, rgba(29,22,17,0.45) 100%)",
-                        }}
-                      />
-                      <p
-                        className="absolute bottom-3 left-3 z-20 font-display text-sm text-white"
-                        style={{ fontFamily: "'Fraunces', Georgia, serif" }}
-                      >
-                        {image?.title}
-                      </p>
                     </div>
                   ))}
                 </div>
               </div>
-
-              {/* Floating address card */}
-              <div
-                className="absolute -bottom-8 -left-8 z-30 hidden w-[280px] border p-5 md:block"
-                style={{
-                  background: THEME.ink,
-                  color: THEME.surface,
-                  borderColor: THEME.ink,
-                  boxShadow: THEME.shadow,
-                }}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-10 w-10 items-center justify-center rounded-full"
-                    style={{ background: THEME.brass, color: THEME.ink }}
-                  >
-                    <MapPin className="h-4 w-4" />
-                  </div>
-                  <div className="leading-tight">
-                    <p
-                      className="font-display text-lg"
-                      style={{ fontFamily: "'Fraunces', Georgia, serif" }}
-                    >
-                      3 Old Trenton Rd
-                    </p>
-                    <p className="text-xs" style={{ color: THEME.brassSoft }}>
-                      Cranbury, NJ 08512
-                    </p>
-                  </div>
-                </div>
-                <div
-                  className="mt-4 h-px w-full"
-                  style={{ background: "rgba(255,255,255,0.12)" }}
-                />
-                <p className="mt-4 text-[10px] uppercase tracking-[0.32em]" style={{ color: THEME.brassBright }}>
-                  By appointment
-                </p>
-              </div>
+              <GoldFlakes count={8} />
             </RevealBlock>
           </div>
         </div>
@@ -982,23 +983,9 @@ export default function Studio23PublicPage() {
             className="flex gap-12 whitespace-nowrap"
             style={{ animation: "marquee 38s linear infinite" }}
           >
-            {Array.from({ length: 2 }).flatMap((_, i) =>
-              [
-                "Silk Press",
-                "✦",
-                "Protective Style",
-                "✦",
-                "Color Refresh",
-                "✦",
-                "Trim & Shape",
-                "✦",
-                "Consultation",
-                "✦",
-                "Wig Install",
-                "✦",
-                "Aftercare Ritual",
-                "✦",
-              ].map((word, j) => (
+            {Array.from({ length: 2 }).flatMap((_, i) => {
+              const words = marqueeTerms.flatMap((term) => [term, "✦"]).slice(0, -1);
+              return words.map((word, j) => (
                 <span
                   key={`${i}-${j}`}
                   className="font-display text-2xl"
@@ -1009,15 +996,15 @@ export default function Studio23PublicPage() {
                 >
                   {word}
                 </span>
-              ))
-            )}
+              ));
+            })}
           </div>
         </div>
       </section>
 
-      {/* ============================== ATELIER ============================== */}
+      {/* ============================== ABOUT ============================== */}
       <section
-        id="atelier"
+        id="about"
         className="relative py-24 md:py-32"
         style={{ background: THEME.bgDeep }}
       >
@@ -1029,24 +1016,24 @@ export default function Studio23PublicPage() {
                   className="text-[10px] font-semibold uppercase tracking-[0.4em]"
                   style={{ color: THEME.brass }}
                 >
-                  The Atelier · 01
+                  About · 01
                 </p>
                 <h2
                   className="mt-6 font-display text-5xl leading-[0.95] md:text-7xl"
                   style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
                 >
-                  A studio shaped around
-                  <span style={{ color: THEME.brass, fontStyle: "italic" }}>{" "}ritual.</span>
+                  Meet
+                  <span style={{ color: THEME.brass, fontStyle: "italic" }}>{" "}{profile.stylistName}</span>
                 </h2>
+                <p className="mt-4 text-sm uppercase tracking-[0.28em]" style={{ color: THEME.mutedSoft }}>
+                  {profile.stylistTitle} · {bookingSalon.name}
+                </p>
               </RevealBlock>
             </div>
             <div className="space-y-6">
               <RevealBlock delay={0.1}>
                 <p className="text-lg leading-[1.7]" style={{ color: THEME.muted }}>
-                  Studio 23 is not a chair in a busy salon. It's a private studio in
-                  Cranbury where each visit is intentional — built around your hair
-                  history, the style you're moving toward, and the time it takes to
-                  get there properly.
+                  {profile.about}
                 </p>
               </RevealBlock>
               <RevealBlock delay={0.2}>
@@ -1102,21 +1089,21 @@ export default function Studio23PublicPage() {
                 className="text-[10px] font-semibold uppercase tracking-[0.4em]"
                 style={{ color: THEME.brass }}
               >
-                The Menu · 02
+                Services · 02
               </p>
               <h2
                 className="mt-6 max-w-2xl font-display text-5xl leading-[0.95] md:text-6xl"
                 style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
               >
-                Each service is a
-                <span style={{ color: THEME.brass, fontStyle: "italic" }}>{" "}small </span>
-                temple of craft.
+                Services
+                <span style={{ color: THEME.brass, fontStyle: "italic" }}>{" "}for every </span>
+                hair goal.
               </h2>
             </RevealBlock>
             <RevealBlock delay={0.2}>
               <p className="max-w-md text-base leading-[1.7]" style={{ color: THEME.muted }}>
                 Pick the service that best matches what you need right now. If
-                you're not sure, book a consultation — D'Andra will help you
+                you're not sure, book a consultation — {profile.stylistName} will help you
                 choose the right next step.
               </p>
             </RevealBlock>
@@ -1157,13 +1144,13 @@ export default function Studio23PublicPage() {
                   className="mt-6 font-display text-5xl leading-[0.95] md:text-6xl"
                   style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.ink }}
                 >
-                  Quiet hours,
+                  Studio hours,
                   <br />
                   <span style={{ color: THEME.brass, fontStyle: "italic" }}>open time.</span>
                 </h2>
                 <p className="mt-6 max-w-md text-base leading-[1.7]" style={{ color: THEME.muted }}>
                   Available slots for the next few days. Submit your preferred date
-                  and time below. D'Andra reviews and confirms each request.
+                  and time below. {profile.stylistName} reviews and confirms each request.
                 </p>
               </RevealBlock>
             </div>
@@ -1377,7 +1364,7 @@ export default function Studio23PublicPage() {
                 <span style={{ color: THEME.brassBright, fontStyle: "italic" }}>request</span>.
               </h2>
               <p className="mt-6 max-w-md text-base leading-[1.7]" style={{ color: "rgba(243,236,225,0.7)" }}>
-                Tell us what you need and when. D'Andra personally reviews and
+                Tell us what you need and when. {profile.stylistName} personally reviews and
                 confirms every request — usually within a day.
               </p>
             </RevealBlock>
@@ -1561,7 +1548,7 @@ export default function Studio23PublicPage() {
                     <textarea
                       rows={4}
                       style={{ ...inputStyle, resize: "vertical", minHeight: 110 }}
-                      placeholder="Tell D'Andra about your hair history, current condition, style goals, and timing."
+                      placeholder={`Tell ${profile.stylistName} about your hair history, current condition, style goals, and timing.`}
                       value={form.serviceNotes}
                       onChange={(e) => setForm((f) => ({ ...f, serviceNotes: e.target.value }))}
                     />
@@ -1685,20 +1672,16 @@ export default function Studio23PublicPage() {
                 </span>
               </div>
               <div className="leading-none">
-                <p className="text-[10px] uppercase tracking-[0.36em]" style={{ color: THEME.brassBright }}>
-                  Maison
-                </p>
                 <p
                   className="font-display text-lg"
                   style={{ fontFamily: "'Fraunces', Georgia, serif", color: THEME.surface }}
                 >
-                  Studio 23
+                  {bookingSalon.name}
                 </p>
               </div>
             </div>
             <p className="mt-5 max-w-sm text-sm leading-[1.7]" style={{ color: "rgba(243,236,225,0.65)" }}>
-              A private salon studio in Cranbury, NJ, run by D'Andra. Hair care
-              that's intentional, quiet, and built around you.
+              {profile.tagline}
             </p>
           </div>
           <div>
@@ -1709,7 +1692,7 @@ export default function Studio23PublicPage() {
               Studio
             </p>
             <ul className="mt-5 space-y-2 text-sm" style={{ color: "rgba(243,236,225,0.78)" }}>
-              <li><a href="#atelier" className="nav-link">The Atelier</a></li>
+              <li><a href="#about" className="nav-link">About</a></li>
               <li><a href="#services" className="nav-link">Services</a></li>
               <li><a href="#availability" className="nav-link">Availability</a></li>
               <li><a href="#policies" className="nav-link">Policies</a></li>

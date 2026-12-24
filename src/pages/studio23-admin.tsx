@@ -537,6 +537,12 @@ interface SalonForm {
   reschedulePolicy: string;
   noShowPolicy: string;
   prepPolicy: string;
+  tagline: string;
+  headline: string;
+  about: string;
+  stylistName: string;
+  stylistTitle: string;
+  locationNote: string;
 }
 
 const blankService: ServiceForm = {
@@ -1000,6 +1006,14 @@ export default function Studio23AdminPage() {
           bufferMinutes: Number(salonForm.bufferMinutes) || 15,
           bookingMode: salonForm.bookingMode,
         },
+        publicProfile: {
+          tagline: salonForm.tagline,
+          headline: salonForm.headline,
+          about: salonForm.about,
+          stylistName: salonForm.stylistName,
+          stylistTitle: salonForm.stylistTitle,
+          locationNote: salonForm.locationNote,
+        },
         policies: {
           cancellationPolicy: salonForm.cancellationPolicy,
           reschedulePolicy: salonForm.reschedulePolicy,
@@ -1030,6 +1044,12 @@ export default function Studio23AdminPage() {
       reschedulePolicy: policies.reschedulePolicy,
       noShowPolicy: policies.noShowPolicy,
       prepPolicy: policies.prepPolicy,
+      tagline: salon.publicProfile?.tagline ?? "",
+      headline: salon.publicProfile?.headline ?? "",
+      about: salon.publicProfile?.about ?? "",
+      stylistName: salon.publicProfile?.stylistName ?? "",
+      stylistTitle: salon.publicProfile?.stylistTitle ?? "",
+      locationNote: salon.publicProfile?.locationNote ?? "",
     });
     setSettingsModalOpen(true);
   };
@@ -2497,6 +2517,33 @@ export default function Studio23AdminPage() {
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Address</span>
                 <input value={salonForm.address} onChange={(e) => setSalonForm({ ...salonForm, address: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <p className="md:col-span-2 pt-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--atelier-muted)]">
+                Public booking page
+              </p>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Headline</span>
+                <input value={salonForm.headline} onChange={(e) => setSalonForm({ ...salonForm, headline: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Tagline (hero intro)</span>
+                <textarea value={salonForm.tagline} onChange={(e) => setSalonForm({ ...salonForm, tagline: e.target.value })} rows={2} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">About</span>
+                <textarea value={salonForm.about} onChange={(e) => setSalonForm({ ...salonForm, about: e.target.value })} rows={4} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Stylist name</span>
+                <input value={salonForm.stylistName} onChange={(e) => setSalonForm({ ...salonForm, stylistName: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Stylist title</span>
+                <input value={salonForm.stylistTitle} onChange={(e) => setSalonForm({ ...salonForm, stylistTitle: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Location note (suite / building)</span>
+                <input value={salonForm.locationNote} onChange={(e) => setSalonForm({ ...salonForm, locationNote: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
               </label>
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Booking mode</span>

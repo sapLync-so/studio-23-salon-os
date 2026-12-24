@@ -69,6 +69,24 @@ export const messageTemplateSchema = z.object({
   active: z.boolean().optional(),
 });
 
+const salonPublicProfileSchema = z.object({
+  tagline: z.string().trim().max(400).optional(),
+  headline: z.string().trim().max(300).optional(),
+  about: z.string().trim().max(4000).optional(),
+  stylistName: z.string().trim().max(120).optional(),
+  stylistTitle: z.string().trim().max(120).optional(),
+  locationNote: z.string().trim().max(300).optional(),
+  heroImageUrl: z.string().trim().max(500).optional(),
+  marqueeTerms: z.array(z.string().trim().max(80)).max(24).optional(),
+  socialProof: z
+    .object({
+      rating: z.number().min(0).max(5).optional(),
+      reviewCount: z.number().int().min(0).optional(),
+      featuredQuote: z.string().trim().max(500).optional(),
+    })
+    .optional(),
+});
+
 export const salonSettingsSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   email: emailSchema.optional(),
@@ -79,6 +97,7 @@ export const salonSettingsSchema = z.object({
   bookingMode: z.enum(["request", "direct"]).optional(),
   scheduleSettings: z.record(z.string(), z.unknown()).optional(),
   brandColors: z.record(z.string(), z.string()).optional(),
+  publicProfile: salonPublicProfileSchema.optional(),
 });
 
 export const paymentSettingsSchema = z.object({

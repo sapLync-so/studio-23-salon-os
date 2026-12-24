@@ -44,6 +44,24 @@ export interface ScheduleSettings {
   manualAvailabilityCalendarId?: string | null;
 }
 
+export interface SalonPublicProfileSocialProof {
+  rating?: number;
+  reviewCount?: number;
+  featuredQuote?: string;
+}
+
+export interface SalonPublicProfile {
+  tagline?: string;
+  headline?: string;
+  about?: string;
+  stylistName?: string;
+  stylistTitle?: string;
+  locationNote?: string;
+  heroImageUrl?: string;
+  marqueeTerms?: string[];
+  socialProof?: SalonPublicProfileSocialProof;
+}
+
 export interface SalonRecord {
   id: string;
   name: string;
@@ -61,6 +79,7 @@ export interface SalonRecord {
   gmailConnected: boolean;
   bookingMode: BookingMode;
   scheduleSettings: ScheduleSettings;
+  publicProfile: SalonPublicProfile;
   createdAt: string;
   updatedAt: string;
 }
