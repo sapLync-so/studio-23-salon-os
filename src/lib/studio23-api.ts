@@ -1,17 +1,3 @@
-export const STUDIO23_ADMIN_KEY_STORAGE = "studio23-admin-key";
-
-export function getStoredAdminKey() {
-  return localStorage.getItem(STUDIO23_ADMIN_KEY_STORAGE) ?? "";
-}
-
-export function setStoredAdminKey(key: string) {
-  localStorage.setItem(STUDIO23_ADMIN_KEY_STORAGE, key);
-}
-
-export function clearStoredAdminKey() {
-  localStorage.removeItem(STUDIO23_ADMIN_KEY_STORAGE);
-}
-
 export async function fetchJson<T>(
   url: string,
   init?: RequestInit,
@@ -19,6 +5,7 @@ export async function fetchJson<T>(
 ): Promise<T> {
   const res = await fetch(url, {
     ...init,
+    credentials: "include",
     headers: {
       Accept: "application/json",
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
@@ -44,4 +31,31 @@ export async function fetchJson<T>(
   }
 
   return payload as T;
+}
+
+export async function loginStylist(email: string, password: string): Promise<void> {
+  await fetchJson("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function logoutStylist(): Promise<void> {
+  await fetchJson("/api/auth/logout", { method: "POST" });
+}
+
+export async function getSession(): Promise<{ authenticated: boolean }> {
+  try {
+    return await fetchJson("/api/auth/session");
+  } catch {
+    return { authenticated: false };
+  }
+}
+
+export function getPublicBookingUrl(slug: string): string {
+  if (typeof window !== "undefined") {
+    return `${window.location.origin}/${slug}`;
+  }
+  const base = import.meta.env.VITE_APP_BASE_URL ?? "";
+  return base ? `${base.replace(/\/$/, "")}/${slug}` : `/${slug}`;
 }

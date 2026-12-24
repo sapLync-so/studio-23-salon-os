@@ -1,0 +1,19 @@
+{
+  "name": "Studio 23 Salon OS",
+  "short_name": "Studio 23",
+  "description": "Mobile stylist console for Studio 23 bookings and operations.",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5efe4",
+  "theme_color": "#2a2018",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/images/pegasus.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

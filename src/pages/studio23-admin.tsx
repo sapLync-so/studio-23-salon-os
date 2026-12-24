@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { fetchJson, getStoredAdminKey, setStoredAdminKey, clearStoredAdminKey } from "@/lib/studio23-api";
+import { fetchJson, getSession, logoutStylist } from "@/lib/studio23-api";
+import { AdminLoginPanel } from "@/components/admin-login";
+import { BookingSharePanel } from "@/components/booking-share-panel";
 import type {
   AppointmentRecord,
   AppointmentStatus,
@@ -52,6 +54,8 @@ import {
   ChevronRight,
   Send,
   AlertCircle,
+  Menu,
+  LogOut,
   type LucideIcon,
 } from "lucide-react";
 
@@ -115,15 +119,16 @@ interface BootstrapResponse {
   traffic: TrafficEventRecord;
   googleCalendarConnection: GoogleCalendarConnectionRecord;
   googleSheetsConnection: GoogleSheetsConnectionRecord;
+  paymentSettings?: {
+    manualPaymentUrl: string;
+    manualPaymentLabel: string;
+    manualPaymentInstructions: string;
+  };
 }
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                           */
 /* ------------------------------------------------------------------ */
-
-function authHeaders(key: string): Record<string, string> {
-  return key ? { Authorization: `Bearer ${key}` } : {};
-}
 
 function sectionForPath(pathname: string): SectionKey {
   return sectionByPath[pathname] ?? "dashboard";
@@ -322,15 +327,35 @@ function GhostButton({
   );
 }
 
-function PageHeader({ eyebrow, title, description, actions }: { eyebrow: string; title: string; description?: string; actions?: React.ReactNode }) {
+function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+  action,
+  count,
+}: {
+  eyebrow: string;
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+  action?: React.ReactNode;
+  count?: number;
+}) {
+  const side = actions ?? action;
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-[10px] uppercase tracking-[0.3em] text-[var(--atelier-faint)]">{eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-light tracking-[-0.02em] text-[var(--atelier-fg)] md:text-4xl">{title}</h2>
+        <h2 className="mt-2 font-display text-3xl font-light tracking-[-0.02em] text-[var(--atelier-fg)] md:text-4xl">
+          {title}
+          {typeof count === "number" ? (
+            <span className="ml-3 text-base font-normal text-[var(--atelier-muted)]">({count})</span>
+          ) : null}
+        </h2>
         {description ? <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--atelier-muted)]">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+      {side ? <div className="flex flex-wrap gap-2">{side}</div> : null}
     </div>
   );
 }
@@ -512,6 +537,12 @@ interface SalonForm {
   reschedulePolicy: string;
   noShowPolicy: string;
   prepPolicy: string;
+  tagline: string;
+  headline: string;
+  about: string;
+  stylistName: string;
+  stylistTitle: string;
+  locationNote: string;
 }
 
 const blankService: ServiceForm = {
@@ -548,7 +579,8 @@ export default function Studio23AdminPage() {
   const section = sectionForPath(location.pathname);
   const { toast, show } = useToast();
 
-  const [adminKey, setAdminKey] = useState<string>(() => getStoredAdminKey());
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
   const [data, setData] = useState<BootstrapResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
@@ -581,20 +613,27 @@ export default function Studio23AdminPage() {
   const [requestFilter, setRequestFilter] = useState<"all" | "new" | "approved" | "declined" | "needs-info">("all");
   const [clientSearch, setClientSearch] = useState<string>("");
   const [appointmentFilter, setAppointmentFilter] = useState<"all" | AppointmentStatus>("all");
+  const [paymentUrl, setPaymentUrl] = useState("");
+  const [paymentInstructions, setPaymentInstructions] = useState("");
 
   /* ---------------------------------------------------------------- */
   /*  Data load                                                       */
   /* ---------------------------------------------------------------- */
 
+  useEffect(() => {
+    void (async () => {
+      const session = await getSession();
+      setAuthenticated(session.authenticated);
+      setSessionChecked(true);
+    })();
+  }, []);
+
   const reload = useCallback(async (): Promise<void> => {
+    if (!authenticated) return;
     setLoading(true);
     setError("");
     try {
-      const res = await fetchJson<BootstrapResponse>(
-        "/api/admin/bootstrap",
-        { method: "GET" },
-        authHeaders(adminKey),
-      );
+      const res = await fetchJson<BootstrapResponse>("/api/admin/bootstrap", { method: "GET" });
       setData(res);
       const first = res.messageTemplates[0];
       if (first && !selectedTemplateId) {
@@ -613,11 +652,11 @@ export default function Studio23AdminPage() {
     } finally {
       setLoading(false);
     }
-  }, [adminKey, selectedTemplateId, calendarIdInput, spreadsheetIdInput]);
+  }, [authenticated, selectedTemplateId, calendarIdInput, spreadsheetIdInput]);
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    if (authenticated) void reload();
+  }, [authenticated, reload]);
 
   /* ---------------------------------------------------------------- */
   /*  Derived data                                                    */
@@ -635,6 +674,16 @@ export default function Studio23AdminPage() {
   const gsheets: GoogleSheetsConnectionRecord | null = data?.googleSheetsConnection ?? null;
   const forecast: MonthlyForecastRecord | null = data?.forecast ?? null;
   const traffic: TrafficEventRecord | null = data?.traffic ?? null;
+  const paymentSettings = data?.paymentSettings ?? {
+    manualPaymentUrl: "",
+    manualPaymentLabel: "Venmo / Zelle / Cash App",
+    manualPaymentInstructions: "",
+  };
+
+  useEffect(() => {
+    setPaymentUrl(paymentSettings.manualPaymentUrl);
+    setPaymentInstructions(paymentSettings.manualPaymentInstructions);
+  }, [paymentSettings.manualPaymentUrl, paymentSettings.manualPaymentInstructions]);
 
   const filteredRequests = useMemo(() => {
     if (requestFilter === "all") return requests;
@@ -698,14 +747,10 @@ export default function Studio23AdminPage() {
     ): Promise<T | null> => {
       setBusyAction(`${method} ${url}`);
       try {
-        const res = await fetchJson<T>(
-          url,
-          {
-            method,
-            body: body !== undefined ? JSON.stringify(body) : undefined,
-          },
-          authHeaders(adminKey),
-        );
+        const res = await fetchJson<T>(url, {
+          method,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
         return res;
       } catch (err) {
         show(err instanceof Error ? err.message : "Request failed", "error");
@@ -714,19 +759,15 @@ export default function Studio23AdminPage() {
         setBusyAction(null);
       }
     },
-    [adminKey, show],
+    [show],
   );
 
-  const saveKey = (): void => {
-    setStoredAdminKey(adminKey);
-    show("Admin token saved for this browser session.", "success");
-    void reload();
-  };
-
-  const clearKey = (): void => {
-    clearStoredAdminKey();
-    setAdminKey("");
-    show("Admin token cleared.", "info");
+  const signOut = (): void => {
+    void logoutStylist().finally(() => {
+      setAuthenticated(false);
+      setData(null);
+      show("Signed out.", "info");
+    });
   };
 
   const handleServiceSave = async (): Promise<void> => {
@@ -965,6 +1006,14 @@ export default function Studio23AdminPage() {
           bufferMinutes: Number(salonForm.bufferMinutes) || 15,
           bookingMode: salonForm.bookingMode,
         },
+        publicProfile: {
+          tagline: salonForm.tagline,
+          headline: salonForm.headline,
+          about: salonForm.about,
+          stylistName: salonForm.stylistName,
+          stylistTitle: salonForm.stylistTitle,
+          locationNote: salonForm.locationNote,
+        },
         policies: {
           cancellationPolicy: salonForm.cancellationPolicy,
           reschedulePolicy: salonForm.reschedulePolicy,
@@ -995,6 +1044,12 @@ export default function Studio23AdminPage() {
       reschedulePolicy: policies.reschedulePolicy,
       noShowPolicy: policies.noShowPolicy,
       prepPolicy: policies.prepPolicy,
+      tagline: salon.publicProfile?.tagline ?? "",
+      headline: salon.publicProfile?.headline ?? "",
+      about: salon.publicProfile?.about ?? "",
+      stylistName: salon.publicProfile?.stylistName ?? "",
+      stylistTitle: salon.publicProfile?.stylistTitle ?? "",
+      locationNote: salon.publicProfile?.locationNote ?? "",
     });
     setSettingsModalOpen(true);
   };
@@ -1022,6 +1077,26 @@ export default function Studio23AdminPage() {
   /*  Render                                                           */
   /* ---------------------------------------------------------------- */
 
+  if (!sessionChecked) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--atelier-bg)] text-[var(--atelier-fg)]">
+        <p className="text-[10px] uppercase tracking-[0.4em] text-[var(--atelier-muted)]">Checking session…</p>
+      </main>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <main className="min-h-screen bg-[var(--atelier-bg)] text-[var(--atelier-fg)]">
+        <AdminLoginPanel
+          onSuccess={() => {
+            setAuthenticated(true);
+          }}
+        />
+      </main>
+    );
+  }
+
   if (loading && !data) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[var(--atelier-bg)] text-[var(--atelier-fg)]">
@@ -1039,7 +1114,7 @@ export default function Studio23AdminPage() {
 
   return (
     <main
-      className="min-h-screen bg-[var(--atelier-bg)] text-[var(--atelier-fg)] font-body"
+      className="min-h-screen bg-[var(--atelier-bg)] pb-[env(safe-area-inset-bottom)] text-[var(--atelier-fg)] font-body"
       style={{
         "--atelier-bg": "#f5efe4",
         "--atelier-surface": "#fbf5ea",
@@ -1117,8 +1192,20 @@ export default function Studio23AdminPage() {
       ) : null}
 
       <div className="grid min-h-screen lg:grid-cols-[280px_1fr]">
+        {sidebarOpen ? (
+          <button
+            type="button"
+            aria-label="Close navigation"
+            className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        ) : null}
         {/* ===== Sidebar ===== */}
-        <aside className="relative flex flex-col border-r border-[var(--atelier-border)] bg-[var(--atelier-surface)]">
+        <aside
+          className={`fixed inset-y-0 left-0 z-50 flex w-[min(100%,280px)] flex-col border-r border-[var(--atelier-border)] bg-[var(--atelier-surface)] transition-transform duration-300 lg:static lg:z-auto lg:translate-x-0 ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
           {/* Logo block */}
           <div className="border-b border-[var(--atelier-line)] p-6">
             <div className="flex items-center gap-3">
@@ -1152,7 +1239,10 @@ export default function Studio23AdminPage() {
                 return (
                   <li key={item.path}>
                     <button
-                      onClick={() => navigate(item.path)}
+                      onClick={() => {
+                        navigate(item.path);
+                        setSidebarOpen(false);
+                      }}
                       className={`group relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
                         active
                           ? "bg-[var(--atelier-ink)] text-[var(--atelier-bg)]"
@@ -1175,33 +1265,14 @@ export default function Studio23AdminPage() {
             </ul>
           </nav>
 
-          {/* Owner token */}
           <div className="border-t border-[var(--atelier-line)] p-4">
-            <label className="block">
-              <span className="text-[10px] uppercase tracking-[0.25em] text-[var(--atelier-faint)]">Access token</span>
-              <input
-                type="password"
-                value={adminKey}
-                onChange={(e) => setAdminKey(e.target.value)}
-                placeholder="•••••••••••••"
-                className="mt-2 w-full rounded-lg border border-[var(--atelier-border)] bg-[var(--atelier-bg)] px-3 py-2 font-mono text-[11px] text-[var(--atelier-fg)] outline-none transition focus:border-[var(--atelier-accent)]"
-              />
-            </label>
-            <div className="mt-2 flex gap-1.5">
-              <button
-                onClick={saveKey}
-                className="flex-1 rounded-lg bg-[var(--atelier-ink)] px-3 py-1.5 text-[11px] font-medium text-[var(--atelier-bg)] transition hover:opacity-90"
-              >
-                Save
-              </button>
-              <button
-                onClick={clearKey}
-                className="rounded-lg border border-[var(--atelier-border)] px-3 py-1.5 text-[11px] font-medium text-[var(--atelier-muted)] transition hover:bg-[var(--atelier-bg)]"
-              >
-                Clear
-              </button>
-            </div>
-            {error ? <p className="mt-2 text-[10px] text-[var(--atelier-rose)]">{error}</p> : null}
+            <button
+              type="button"
+              onClick={signOut}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--atelier-border)] px-3 py-2 text-[11px] font-medium text-[var(--atelier-muted)]"
+            >
+              <LogOut className="size-3.5" /> Sign out
+            </button>
           </div>
 
           {/* Footer */}
@@ -1219,6 +1290,14 @@ export default function Studio23AdminPage() {
           <header className="sticky top-0 z-30 border-b border-[var(--atelier-border)] bg-[var(--atelier-bg)]/85 backdrop-blur-md">
             <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 lg:px-10">
               <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  className="inline-flex rounded-lg border border-[var(--atelier-border)] p-2 lg:hidden"
+                  aria-label="Open menu"
+                  onClick={() => setSidebarOpen(true)}
+                >
+                  <Menu className="size-5" />
+                </button>
                 <p className="text-[10px] uppercase tracking-[0.3em] text-[var(--atelier-faint)]">Section</p>
                 <ChevronRight className="size-3 text-[var(--atelier-faint)]" />
                 <h1 className="font-display text-xl font-medium tracking-[-0.01em] text-[var(--atelier-fg)]">
@@ -2013,6 +2092,51 @@ export default function Studio23AdminPage() {
                     </button>
                   }
                 />
+                {salon ? (
+                  <div className="mt-8 space-y-6">
+                    <BookingSharePanel
+                      salonName={salon.name}
+                      bookingSlug={salon.bookingPageSlug}
+                      onToast={(message, type) => show(message, type ?? "success")}
+                    />
+                    <section className="rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-elevated)] p-5">
+                      <h2 className="font-display text-lg font-medium">Manual deposit link</h2>
+                      <p className="mt-2 text-sm text-[var(--atelier-muted)]">
+                        Paste your Venmo, Zelle, Cash App, or payment link. Clients see it after booking; mark deposits paid from Requests.
+                      </p>
+                      <div className="mt-4 space-y-3">
+                        <input
+                          value={paymentUrl}
+                          onChange={(e) => setPaymentUrl(e.target.value)}
+                          placeholder="https://venmo.com/..."
+                          className="w-full rounded-xl border border-[var(--atelier-border)] bg-[var(--atelier-bg)] px-3 py-2 text-sm"
+                        />
+                        <textarea
+                          value={paymentInstructions}
+                          onChange={(e) => setPaymentInstructions(e.target.value)}
+                          rows={3}
+                          placeholder="Include your $handle and deposit amount instructions"
+                          className="w-full rounded-xl border border-[var(--atelier-border)] bg-[var(--atelier-bg)] px-3 py-2 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void callApi("/api/settings/payments", "POST", {
+                              manualPaymentUrl: paymentUrl,
+                              manualPaymentInstructions: paymentInstructions,
+                            }).then(() => {
+                              show("Payment settings saved.", "success");
+                              void reload();
+                            })
+                          }
+                          className="rounded-xl bg-[var(--atelier-ink)] px-4 py-2 text-sm text-[var(--atelier-bg)]"
+                        >
+                          Save payment link
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                ) : null}
                 <div className="mt-8 grid gap-6 lg:grid-cols-2">
                   <div className="rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-elevated)] p-6">
                     <p className="text-[10px] uppercase tracking-[0.25em] text-[var(--atelier-faint)]">Salon identity</p>
@@ -2393,6 +2517,33 @@ export default function Studio23AdminPage() {
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Address</span>
                 <input value={salonForm.address} onChange={(e) => setSalonForm({ ...salonForm, address: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <p className="md:col-span-2 pt-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--atelier-muted)]">
+                Public booking page
+              </p>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Headline</span>
+                <input value={salonForm.headline} onChange={(e) => setSalonForm({ ...salonForm, headline: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Tagline (hero intro)</span>
+                <textarea value={salonForm.tagline} onChange={(e) => setSalonForm({ ...salonForm, tagline: e.target.value })} rows={2} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">About</span>
+                <textarea value={salonForm.about} onChange={(e) => setSalonForm({ ...salonForm, about: e.target.value })} rows={4} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Stylist name</span>
+                <input value={salonForm.stylistName} onChange={(e) => setSalonForm({ ...salonForm, stylistName: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Stylist title</span>
+                <input value={salonForm.stylistTitle} onChange={(e) => setSalonForm({ ...salonForm, stylistTitle: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
+              </label>
+              <label className="block md:col-span-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Location note (suite / building)</span>
+                <input value={salonForm.locationNote} onChange={(e) => setSalonForm({ ...salonForm, locationNote: e.target.value })} className="mt-1 w-full rounded-2xl border border-[var(--atelier-border)] bg-[var(--atelier-surface)] px-4 py-2.5 text-sm text-[var(--atelier-fg)] outline-none focus:border-[var(--atelier-accent)]" />
               </label>
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--atelier-faint)]">Booking mode</span>
